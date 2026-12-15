@@ -1,0 +1,2 @@
+- [Bugfix] Fix Studio unit pages that keep loading forever when a SCORM block comes before a component that loads its code with RequireJS, such as Drag and Drop: the vendored `renderjson.js` no longer calls an anonymous `define()`. (by @hiteshkava)
+- [Bugfix] Fix an extra `</div>` in the view of a SCORM block without a package, which pushed the components after it out of the unit. (by @hiteshkava)
