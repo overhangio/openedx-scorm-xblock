@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import io
 import json
+import re
 import subprocess
 import sys
 import unittest
@@ -641,6 +642,31 @@ class ScormXBlockTests(unittest.TestCase):
             "cmi.core.student_name",
         ]
         self.assertTrue(key in block.scorm_data for key in student_info_keys)
+
+    @data("", "https://example.com/scorm/index.html")
+    def test_student_view_closes_every_div_it_opens(self, index_page_url):
+        # An unmatched </div> closes the element that wraps the XBlock, so the
+        # components after it end up outside the unit and never initialise.
+        block = self.make_one()
+
+        with mock.patch.object(
+            ScormXBlock,
+            "index_page_url",
+            new_callable=mock.PropertyMock,
+            return_value=index_page_url,
+        ):
+            html = block.student_view().content
+
+        self.assertEqual(len(re.findall(r"<div\b", html)), html.count("</div>"))
+
+    def test_vendored_renderjson_does_not_call_define(self):
+        # renderjson.js is inlined into the page as a plain script. Studio pages
+        # load RequireJS, and an anonymous define() there makes the next
+        # require() on the page throw "Mismatched anonymous define() module".
+        source = ScormXBlock.resource_string("static/js/vendor/renderjson.js")
+
+        self.assertNotIn("define(", source)
+        self.assertIn("var renderjson=", source)
 
 
 
