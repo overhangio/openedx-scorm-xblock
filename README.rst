@@ -267,11 +267,16 @@ With Tutor, these settings belong in the ``openedx-lms-production-settings`` and
 Development
 -----------
 
-Run unit tests with::
+Run unit tests in a virtualenv with::
+
+    $ pip install -e ".[xapi]" -r requirements/test.txt
+    $ make test
+
+Or, from an Open edX platform where this repository is mounted at ``/mnt/openedx-scorm-xblock``::
 
     $ pytest /mnt/openedx-scorm-xblock/openedxscorm/tests.py /mnt/openedx-scorm-xblock/openedxscorm/test_processors.py
 
-The tests of the xAPI transformers are skipped unless the optional dependency is installed (``pip install -e ".[xapi]"``).
+The tests of the xAPI transformers are skipped unless the optional dependency is installed (``pip install -e ".[xapi]"``). Tests run on every pull request with GitHub Actions, with and without that dependency.
 
 Troubleshooting
 ---------------
