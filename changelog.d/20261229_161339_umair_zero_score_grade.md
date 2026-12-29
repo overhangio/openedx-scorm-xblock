@@ -1,0 +1,1 @@
+- [Bugfix] Publish a grade of 0 when a SCORM package reports a score of 0 after completion. Previously the zero was ignored and the gradebook kept the earlier grade. (by @umair-naveed1)

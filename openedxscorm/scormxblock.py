@@ -966,7 +966,9 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
         if (
             success_status
             or completion_status == "completed"
-            or (is_completed and lesson_score)
+            # A score of 0 is a real score: it must replace any grade that was
+            # published before, so don't test it for truthiness.
+            or (is_completed and lesson_score is not None)
         ):
             if self.has_score:
                 self.publish_grade()
