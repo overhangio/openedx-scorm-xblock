@@ -91,6 +91,7 @@ function ScormStudioXBlock(runtime, element) {
         var file_data = $(element).find('#scorm_file').prop('files')[0];
         var display_name = $(element).find('input[name=display_name]').val();
         var has_score = $(element).find('select[name=has_score]').val();
+        var grade_on_completion = $(element).find('select[name=grade_on_completion]').val();
         var enable_navigation_menu = $(element).find('select[name=enable_navigation_menu]').val();
         var enable_fullscreen_button = $(element).find('select[name=enable_fullscreen_button]').val();
         var weight = $(element).find('input[name=weight]').val();
@@ -102,6 +103,7 @@ function ScormStudioXBlock(runtime, element) {
         form_data.append('file', file_data);
         form_data.append('display_name', display_name);
         form_data.append('has_score', has_score);
+        form_data.append('grade_on_completion', grade_on_completion);
         form_data.append('enable_navigation_menu', enable_navigation_menu);
         form_data.append('enable_fullscreen_button', enable_fullscreen_button);
         form_data.append('weight', weight);

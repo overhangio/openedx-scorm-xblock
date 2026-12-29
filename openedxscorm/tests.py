@@ -715,6 +715,155 @@ class ScormXBlockGradeTests(unittest.TestCase):
         self.assertEqual(self.published_grades(block), [0, 7])
 
 
+# The status changes after which a package that never reports a score may
+# earn full credit, in SCORM 1.2 and 2004.
+SUCCESSFUL_STATUSES = (
+    {"name": "cmi.core.lesson_status", "value": "completed"},
+    {"name": "cmi.core.lesson_status", "value": "passed"},
+    {"name": "cmi.completion_status", "value": "completed"},
+    {"name": "cmi.success_status", "value": "passed"},
+)
+
+
+@ddt
+class ScormXBlockGradeOnCompletionTests(unittest.TestCase):
+    """
+    Tests of the opt-in full credit for packages that never report a score.
+    """
+
+    published_grades = staticmethod(ScormXBlockGradeTests.published_grades)
+
+    @staticmethod
+    def make_one(**kw):
+        kw.setdefault("has_score", True)
+        kw.setdefault("grade_on_completion", True)
+        kw.setdefault("weight", 10)
+        return ScormXBlockTests.make_one(**kw)
+
+    def test_disabled_by_default(self):
+        block = ScormXBlockTests.make_one(has_score=True, weight=10)
+
+        self.assertFalse(block.grade_on_completion)
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+
+        self.assertEqual(self.published_grades(block), [0])
+
+    @data(*SUCCESSFUL_STATUSES)
+    def test_successful_status_without_score_earns_full_credit(self, status):
+        block = self.make_one()
+
+        response = block.set_value(status)
+
+        self.assertEqual(block.lesson_score, 1)
+        self.assertEqual(response["grade"], 10)
+        self.assertEqual(self.published_grades(block), [10])
+
+    @data(
+        {"name": "cmi.core.lesson_status", "value": "incomplete"},
+        {"name": "cmi.core.lesson_status", "value": "failed"},
+        {"name": "cmi.completion_status", "value": "incomplete"},
+        {"name": "cmi.success_status", "value": "failed"},
+        {"name": "cmi.success_status", "value": "unknown"},
+    )
+    def test_other_statuses_earn_no_credit(self, status):
+        block = self.make_one()
+
+        response = block.set_value(status)
+
+        self.assertEqual(block.lesson_score, 0)
+        self.assertNotIn("grade", response)
+
+    def test_completion_after_failure_earns_no_credit(self):
+        block = self.make_one(scorm_version="SCORM_2004")
+
+        block.set_value({"name": "cmi.success_status", "value": "failed"})
+        block.set_value({"name": "cmi.completion_status", "value": "completed"})
+
+        self.assertEqual(self.published_grades(block), [0, 0])
+
+    def test_failure_after_completion_removes_credit(self):
+        block = self.make_one(scorm_version="SCORM_2004")
+
+        block.set_value({"name": "cmi.completion_status", "value": "completed"})
+        block.set_value({"name": "cmi.success_status", "value": "failed"})
+
+        self.assertEqual(self.published_grades(block), [10, 0])
+
+    def test_ungraded_blocks_earn_no_credit(self):
+        block = self.make_one(has_score=False)
+
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+
+        self.assertEqual(block.lesson_score, 0)
+        self.assertEqual(self.published_grades(block), [])
+
+    @data("0", "40")
+    def test_score_reported_before_completion_takes_precedence(self, raw_score):
+        block = self.make_one()
+
+        block.set_value({"name": "cmi.core.score.raw", "value": raw_score})
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+
+        expected = float(raw_score) / 10
+        self.assertEqual(self.published_grades(block), [expected])
+
+    @data(
+        *[
+            (status, score)
+            for status in SUCCESSFUL_STATUSES
+            for score in (
+                {"name": "cmi.core.score.raw", "value": "0"},
+                {"name": "cmi.score.raw", "value": "25"},
+                {"name": "cmi.score.scaled", "value": "0"},
+                {"name": "cmi.score.scaled", "value": "0.25"},
+            )
+        ]
+    )
+    def test_score_reported_after_completion_replaces_credit(self, status_and_score):
+        status, score = status_and_score
+        block = self.make_one()
+
+        block.set_value(status)
+        response = block.set_value(score)
+
+        self.assertEqual(self.published_grades(block), [10, response["grade"]])
+        self.assertEqual(block.get_grade(), response["grade"])
+        self.assertIn(response["grade"], [0, 2.5])
+
+    def test_no_credit_once_a_score_was_reported(self):
+        # E.g. a new attempt of a package that reported a score before.
+        block = self.make_one()
+
+        block.set_value({"name": "cmi.core.score.raw", "value": "30"})
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+
+        self.assertEqual(self.published_grades(block), [3, 3])
+
+    def test_studio_submit_saves_setting(self):
+        block = ScormXBlockTests.make_one()
+        params = {
+            "display_name": "Test Block",
+            "has_score": "1",
+            "grade_on_completion": "1",
+            "enable_navigation_menu": "0",
+            "enable_fullscreen_button": "1",
+            "navigation_menu_width": "",
+            "weight": "1",
+            "width": "",
+            "height": "450",
+            "popup_on_launch": "0",
+            "file": None,
+        }
+
+        block.studio_submit(mock.Mock(method="POST", params=params), "")
+        self.assertTrue(block.grade_on_completion)
+
+        del params["grade_on_completion"]
+        block.studio_submit(mock.Mock(method="POST", params=params), "")
+        self.assertFalse(block.grade_on_completion)
+
+
 @ddt
 class ScormXBlockTrackingTests(unittest.TestCase):
     """
