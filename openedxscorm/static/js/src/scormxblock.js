@@ -155,6 +155,72 @@ function ScormXBlock(runtime, element, settings) {
     function reloadReport() {
         getReport(studentId)
     }
+    // Resume state is an opaque blob that can be several kilobytes long: it is
+    // of no use to staff and it buries the other values of the raw data.
+    var SUSPEND_DATA_ELEMENTS = ["cmi.suspend_data", "cmi.core.suspend_data"];
+    var MAX_SUSPEND_DATA_LENGTH = 120;
+
+    // Return the first non-empty value among the given SCORM 1.2/2004 elements.
+    function firstValue(data, cmiElements) {
+        for (var i = 0; i < cmiElements.length; i += 1) {
+            var value = data[cmiElements[i]];
+            if (value !== undefined && value !== null && String(value) !== "") {
+                return String(value);
+            }
+        }
+        return "";
+    }
+    function buildReport(data) {
+        var trans = window.gettext || function (text) { return text; };
+        var status = firstValue(data, ["cmi.core.lesson_status", "cmi.completion_status"]);
+        var success = firstValue(data, ["cmi.success_status"]);
+        if (success && success !== "unknown" && success !== status) {
+            status = status ? status + " (" + success + ")" : success;
+        }
+        var rows = [
+            [trans("Learner"), firstValue(data, ["cmi.core.student_name", "cmi.learner_name"])],
+            [trans("Status"), status || trans("not attempted")],
+            [trans("Score"), firstValue(data, ["cmi.core.score.raw", "cmi.score.raw", "cmi.score.scaled"])],
+            [trans("Last session time"), firstValue(data, ["cmi.core.session_time", "cmi.session_time"])],
+            [trans("Total time"), firstValue(data, ["cmi.core.total_time", "cmi.total_time"])],
+            [trans("Last location"), firstValue(data, ["cmi.core.lesson_location", "cmi.location"])],
+            [trans("Exit mode"), firstValue(data, ["cmi.core.exit", "cmi.exit"])]
+        ];
+
+        // Values come from the package, so they are only ever inserted as text.
+        var summary = $("<table>", {"class": "report-summary"});
+        $.each(rows, function (index, row) {
+            if (row[1]) {
+                summary.append(
+                    $("<tr>")
+                        .append($("<th>", {scope: "row", text: row[0]}))
+                        .append($("<td>", {text: row[1]}))
+                );
+            }
+        });
+
+        var rawData = $.extend({}, data);
+        $.each(SUSPEND_DATA_ELEMENTS, function (index, cmiElement) {
+            var value = rawData[cmiElement];
+            if (typeof value === "string" && value.length > MAX_SUSPEND_DATA_LENGTH) {
+                rawData[cmiElement] = formatMessage(
+                    trans("[resume state hidden: %s characters]"), [value.length]
+                );
+            }
+        });
+        var raw = $("<details>", {"class": "report-raw"})
+            .append($("<summary>", {text: trans("Raw SCORM data")}))
+            .append(renderjson.set_show_to_level(1)(rawData));
+
+        return $("<div>").append(summary, raw);
+    }
+    // Same fallback as gettext: the platform provides interpolate() along with it.
+    function formatMessage(format, args) {
+        if (window.interpolate) {
+            return window.interpolate(format, args);
+        }
+        return format.replace("%s", args[0]);
+    }
     function getReport(studentId) {
         reportElement.html("loading...");
         var getReportUrl = runtime.handlerUrl(element, 'scorm_get_student_state');
@@ -164,7 +230,7 @@ function ScormXBlock(runtime, element, settings) {
                 'id': studentId
             },
         }).success(function (data) {
-            reportElement.html(renderjson.set_show_to_level(1)(data));
+            reportElement.empty().append(buildReport(data));
         }).fail(function () {
             reportElement.html("No data found");
         }).complete(function () {

@@ -1,0 +1,1 @@
+- [Improvement] Show a readable summary (learner, status, score, time, location, exit mode) at the top of the staff SCORM report. The raw SCORM data is still available in a collapsible section, with long resume state (`suspend_data`) shortened to its length. (by @umair-naveed1)
