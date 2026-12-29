@@ -928,7 +928,9 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
         completion_status = None
         lesson_score = None
 
-        is_completed = self.lesson_status == "completed"
+        # A grade was already published when the package reported completion or
+        # success: a score reported afterwards must replace it.
+        is_graded = self.lesson_status == "completed" or self.success_status == "passed"
 
         self.scorm_data[name] = value
         if name == "cmi.core.lesson_status":
@@ -968,7 +970,7 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
             or completion_status == "completed"
             # A score of 0 is a real score: it must replace any grade that was
             # published before, so don't test it for truthiness.
-            or (is_completed and lesson_score is not None)
+            or (is_graded and lesson_score is not None)
         ):
             if self.has_score:
                 self.publish_grade()

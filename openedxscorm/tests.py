@@ -703,6 +703,17 @@ class ScormXBlockGradeTests(unittest.TestCase):
 
         self.assertEqual(self.published_grades(block), [])
 
+    def test_score_after_success_status_replaces_published_grade(self):
+        # SCORM 2004 packages may report success without completion.
+        block = ScormXBlockTests.make_one(
+            has_score=True, weight=10, scorm_version="SCORM_2004"
+        )
+
+        block.set_value({"name": "cmi.success_status", "value": "passed"})
+        block.set_value({"name": "cmi.score.scaled", "value": "0.7"})
+
+        self.assertEqual(self.published_grades(block), [0, 7])
+
 
 @ddt
 class ScormXBlockTrackingTests(unittest.TestCase):
