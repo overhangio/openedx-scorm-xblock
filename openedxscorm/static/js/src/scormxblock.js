@@ -155,10 +155,11 @@ function ScormXBlock(runtime, element, settings) {
     function reloadReport() {
         getReport(studentId)
     }
-    // Resume state is an opaque blob that can be several kilobytes long: it is
-    // of no use to staff and it buries the other values of the raw data.
+    // Resume state is an opaque blob that can be several kilobytes long, which
+    // buries the other values of the raw data. Only a preview of it is shown,
+    // enough to recognize it when debugging a resume problem.
     var SUSPEND_DATA_ELEMENTS = ["cmi.suspend_data", "cmi.core.suspend_data"];
-    var MAX_SUSPEND_DATA_LENGTH = 120;
+    var SUSPEND_DATA_PREVIEW_LENGTH = 120;
 
     // Return the first non-empty value among the given SCORM 1.2/2004 elements.
     function firstValue(data, cmiElements) {
@@ -170,6 +171,19 @@ function ScormXBlock(runtime, element, settings) {
         }
         return "";
     }
+    // Raw scores are reported out of 100 by the packages this block supports:
+    // show a scaled score (0 to 1) on the same scale.
+    function reportScore(data) {
+        var rawScore = firstValue(data, ["cmi.core.score.raw", "cmi.score.raw"]);
+        if (rawScore) {
+            return rawScore;
+        }
+        var scaledScore = firstValue(data, ["cmi.score.scaled"]);
+        if (scaledScore && !isNaN(parseFloat(scaledScore))) {
+            return String(Math.round(parseFloat(scaledScore) * 10000) / 100);
+        }
+        return scaledScore;
+    }
     function buildReport(data) {
         var trans = window.gettext || function (text) { return text; };
         var status = firstValue(data, ["cmi.core.lesson_status", "cmi.completion_status"]);
@@ -180,7 +194,7 @@ function ScormXBlock(runtime, element, settings) {
         var rows = [
             [trans("Learner"), firstValue(data, ["cmi.core.student_name", "cmi.learner_name"])],
             [trans("Status"), status || trans("not attempted")],
-            [trans("Score"), firstValue(data, ["cmi.core.score.raw", "cmi.score.raw", "cmi.score.scaled"])],
+            [trans("Score"), reportScore(data)],
             [trans("Last session time"), firstValue(data, ["cmi.core.session_time", "cmi.session_time"])],
             [trans("Total time"), firstValue(data, ["cmi.core.total_time", "cmi.total_time"])],
             [trans("Last location"), firstValue(data, ["cmi.core.lesson_location", "cmi.location"])],
@@ -202,9 +216,9 @@ function ScormXBlock(runtime, element, settings) {
         var rawData = $.extend({}, data);
         $.each(SUSPEND_DATA_ELEMENTS, function (index, cmiElement) {
             var value = rawData[cmiElement];
-            if (typeof value === "string" && value.length > MAX_SUSPEND_DATA_LENGTH) {
-                rawData[cmiElement] = formatMessage(
-                    trans("[resume state hidden: %s characters]"), [value.length]
+            if (typeof value === "string" && value.length > SUSPEND_DATA_PREVIEW_LENGTH) {
+                rawData[cmiElement] = value.slice(0, SUSPEND_DATA_PREVIEW_LENGTH) + "… " + formatMessage(
+                    trans("[%s characters in total]"), [value.length]
                 );
             }
         });
