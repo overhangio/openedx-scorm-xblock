@@ -47,7 +47,7 @@ class ScormXBlockTests(unittest.TestCase):
 
     def test_fields_xblock(self):
         block = self.make_one()
-        self.assertEqual(block.display_name, "Scorm")
+        self.assertEqual(block.display_name, "Scorm module")
         self.assertEqual(block.index_page_url, "")
         self.assertEqual(block.package_meta, {})
         self.assertEqual(block.scorm_version, "SCORM_12")
@@ -56,7 +56,7 @@ class ScormXBlockTests(unittest.TestCase):
         self.assertEqual(block.scorm_data, {})
         self.assertEqual(block.lesson_score, 0)
         self.assertEqual(block.weight, 1)
-        self.assertEqual(block.has_score, False)
+        self.assertEqual(block.has_score, True)
         self.assertEqual(block.icon_class, "video")
         self.assertEqual(block.width, None)
         self.assertEqual(block.height, 450)
@@ -66,15 +66,21 @@ class ScormXBlockTests(unittest.TestCase):
 
         fields = {
             "display_name": "Test Block",
-            "has_score": "True",
+            "has_score": "1",
+            "enable_navigation_menu": "0",
+            "enable_fullscreen_button": "1",
+            "navigation_menu_width": "",
+            "weight": "2",
             "file": None,
-            "width": 800,
-            "height": 450,
+            "width": "800",
+            "height": "450",
+            "popup_on_launch": "0",
         }
 
-        block.studio_submit(mock.Mock(method="POST", params=fields))
+        block.studio_submit(mock.Mock(method="POST", params=fields), "")
         self.assertEqual(block.display_name, fields["display_name"])
-        self.assertEqual(block.has_score, fields["has_score"])
+        self.assertEqual(block.has_score, True)
+        self.assertEqual(block.weight, 2)
         self.assertEqual(block.icon_class, "problem")
         self.assertEqual(block.width, 800)
         self.assertEqual(block.height, 450)
@@ -231,92 +237,85 @@ class ScormXBlockTests(unittest.TestCase):
         with self.assertRaises(ScormError):
             block.clean_asset_path(suffix)
 
-    @mock.patch(
-        "openedxscorm.ScormXBlock.get_completion_status",
-        return_value="completion_status",
-    )
     @mock.patch("openedxscorm.ScormXBlock.publish_grade")
     @data(
-        {"name": "cmi.core.lesson_status", "value": "completed"},
-        {"name": "cmi.completion_status", "value": "failed"},
-        {"name": "cmi.success_status", "value": "unknown"},
+        (
+            {"name": "cmi.core.lesson_status", "value": "completed"},
+            {"completion_status": "completed", "result": "success"},
+        ),
+        (
+            {"name": "cmi.completion_status", "value": "completed"},
+            {"completion_status": "completed", "result": "success"},
+        ),
+        (
+            {"name": "cmi.success_status", "value": "passed"},
+            {"result": "success"},
+        ),
     )
-    def test_set_status(self, value, publish_grade, get_completion_status):
+    def test_set_status(self, value_and_response, publish_grade):
+        value, expected_response = value_and_response
         block = self.make_one(has_score=True)
 
         response = block.scorm_set_value(
-            mock.Mock(method="POST", body=json.dumps(value))
+            mock.Mock(method="POST", body=json.dumps(value).encode())
         )
 
         publish_grade.assert_called_once_with()
-        get_completion_status.assert_called_once_with()
 
         if value["name"] == "cmi.success_status":
             self.assertEqual(block.success_status, value["value"])
         else:
             self.assertEqual(block.lesson_status, value["value"])
 
-        self.assertEqual(
-            response.json,
-            {
-                "completion_status": "completion_status",
-                "lesson_score": 0,
-                "result": "success",
-            },
+        self.assertEqual(response.json, expected_response)
+
+    @mock.patch("openedxscorm.ScormXBlock.publish_grade")
+    def test_set_incomplete_status_does_not_publish_grade(self, publish_grade):
+        block = self.make_one(has_score=True)
+
+        response = block.scorm_set_value(
+            mock.Mock(
+                method="POST",
+                body=json.dumps(
+                    {"name": "cmi.completion_status", "value": "incomplete"}
+                ).encode(),
+            )
         )
 
-    @mock.patch(
-        "openedxscorm.ScormXBlock.get_completion_status",
-        return_value="completion_status",
-    )
+        publish_grade.assert_not_called()
+        self.assertEqual(block.lesson_status, "incomplete")
+        self.assertEqual(
+            response.json, {"completion_status": "incomplete", "result": "success"}
+        )
+
     @data(
         {"name": "cmi.core.score.raw", "value": "20"},
         {"name": "cmi.score.raw", "value": "20"},
     )
-    def test_set_lesson_score(self, value, get_completion_status):
+    def test_set_lesson_score(self, value):
         block = self.make_one(has_score=True)
 
         response = block.scorm_set_value(
-            mock.Mock(method="POST", body=json.dumps(value))
+            mock.Mock(method="POST", body=json.dumps(value).encode())
         )
-
-        get_completion_status.assert_called_once_with()
 
         self.assertEqual(block.lesson_score, 0.2)
+        self.assertEqual(response.json, {"grade": 0.2, "result": "success"})
 
-        self.assertEqual(
-            response.json,
-            {
-                "completion_status": "completion_status",
-                "lesson_score": 0.2,
-                "result": "success",
-            },
-        )
-
-    @mock.patch(
-        "openedxscorm.ScormXBlock.get_completion_status",
-        return_value="completion_status",
-    )
     @data(
         {"name": "cmi.core.lesson_location", "value": 1},
         {"name": "cmi.location", "value": 2},
         {"name": "cmi.suspend_data", "value": [1, 2]},
     )
-    def test_set_other_scorm_values(self, value, get_completion_status):
+    def test_set_other_scorm_values(self, value):
         block = self.make_one(has_score=True)
 
         response = block.scorm_set_value(
-            mock.Mock(method="POST", body=json.dumps(value))
+            mock.Mock(method="POST", body=json.dumps(value).encode())
         )
-
-        get_completion_status.assert_called_once_with()
 
         self.assertEqual(block.scorm_data[value["name"]], value["value"])
-
-        self.assertEqual(
-            response.json,
-            {"completion_status": "completion_status", "result": "success"},
-        )
+        self.assertEqual(response.json, {"result": "success"})
 
     @data(
         {"name": "cmi.core.lesson_status"},
@@ -327,7 +326,7 @@ class ScormXBlockTests(unittest.TestCase):
         block = self.make_one(lesson_status="status", success_status="status")
 
         response = block.scorm_get_value(
-            mock.Mock(method="POST", body=json.dumps(value))
+            mock.Mock(method="POST", body=json.dumps(value).encode())
         )
 
         self.assertEqual(response.json, {"value": "status"})
@@ -340,7 +339,7 @@ class ScormXBlockTests(unittest.TestCase):
         block = self.make_one(lesson_score=0.2)
 
         response = block.scorm_get_value(
-            mock.Mock(method="POST", body=json.dumps(value))
+            mock.Mock(method="POST", body=json.dumps(value).encode())
         )
 
         self.assertEqual(response.json, {"value": 20})
@@ -640,7 +639,8 @@ class ScormXBlockTests(unittest.TestCase):
             "cmi.learner_name",
             "cmi.core.student_name",
         ]
-        self.assertTrue(key in block.scorm_data for key in student_info_keys)
+        for key in student_info_keys:
+            self.assertIn(key, block.scorm_data)
 
 
 
