@@ -1,3 +1,6 @@
+test: ## Run unit tests
+	python -m pytest
+
 upgrade-vendor: ## Upgrade vendor js dependencies
 	npm update
 	npm install

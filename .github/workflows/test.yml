@@ -1,0 +1,54 @@
+name: Run tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Python ${{ matrix.python-version }}${{ matrix.extras && format(' ({0})', matrix.extras) || '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+        # The xAPI transformers depend on the optional "xapi" extra: their tests
+        # are skipped without it, and the rest must still pass.
+        extras: ["", "xapi"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            setup.py
+            requirements/test.txt
+
+      - name: Install dependencies
+        run: pip install -e ".${{ matrix.extras && format('[{0}]', matrix.extras) || '' }}" -r requirements/test.txt
+
+      - name: Run tests
+        run: make test
+
+  javascript:
+    name: JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check syntax
+        run: for file in openedxscorm/static/js/src/*.js; do node --check "$file"; done

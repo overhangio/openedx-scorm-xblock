@@ -29,6 +29,8 @@ if not settings.configured:
     settings.configure(
         INSTALLED_APPS=INSTALLED_APPS,
         DATABASES={},
+        # The XBlock views are rendered with Django templates.
+        TEMPLATES=[{"BACKEND": "django.template.backends.django.DjangoTemplates"}],
         LMS_ROOT_URL="http://localhost:18000",
         XAPI_AGENT_IFI_TYPE="external_id",
         RUNNING_WITH_TEST_SETTINGS=True,

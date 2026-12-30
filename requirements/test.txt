@@ -1,0 +1,7 @@
+# Requirements to run the unit tests outside of an Open edX platform.
+# Django matches the version of the latest Open edX release.
+django~=5.2.0
+ddt
+freezegun
+mock
+pytest
