@@ -16,6 +16,17 @@ instructions, because git commits are used to generate release notes:
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-19.1.0'></a>
+## v19.1.0 (2026-12-30)
+
+- [Bugfix] Fix SCORM package extraction failing with "could not find 'imsmanifest.xml' file" on S3-backed storage, where directory prefixes are not reported by `storage.exists()`. (by @umair-naveed1)
+
+- [Bugfix] Publish the grade when a SCORM package reports a score after completion or after a success status. Previously a score of 0 reported after completion was ignored, and any score reported after a SCORM 2004 success status (without completion) was not published, so the gradebook kept the earlier grade. (by @umair-naveed1)
+
+- [Improvement] Show a readable summary (learner, status, score, time, location, exit mode) at the top of the staff SCORM report. The raw SCORM data is still available in a collapsible section, with long resume state (`suspend_data`) shortened to a preview and its length. (by @umair-naveed1)
+
+- [Feature] Add a "Grade on completion" setting (off by default) that gives full credit when a SCORM package reports completion or success but never reports a score, e.g. content without a scored assessment. A score reported by the package always takes precedence, and a failed status still earns 0. Existing grades are not changed: learners who already completed such a package get the credit the next time the package reports completion. (by @umair-naveed1)
+
 <a id='changelog-19.0.5'></a>
 ## v19.0.5 (2026-10-09)
 

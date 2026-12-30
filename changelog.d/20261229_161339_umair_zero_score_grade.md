@@ -1,1 +1,0 @@
-- [Bugfix] Publish the grade when a SCORM package reports a score after completion or after a success status. Previously a score of 0 reported after completion was ignored, and any score reported after a SCORM 2004 success status (without completion) was not published, so the gradebook kept the earlier grade. (by @umair-naveed1)
