@@ -643,6 +643,77 @@ class ScormXBlockTests(unittest.TestCase):
             self.assertIn(key, block.scorm_data)
 
 
+class ScormXBlockGradeTests(unittest.TestCase):
+    """
+    Tests of the grades published by the XBlock.
+    """
+
+    @staticmethod
+    def published_grades(block):
+        """
+        Return the values of the grades published by the block, in order.
+        """
+        return [
+            call[0][2]["value"]
+            for call in block.runtime.publish.call_args_list
+            if call[0][1] == "grade"
+        ]
+
+    def test_zero_score_after_completion_is_published(self):
+        block = ScormXBlockTests.make_one(has_score=True, weight=10)
+
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+        block.set_value({"name": "cmi.core.score.raw", "value": "0"})
+
+        self.assertEqual(self.published_grades(block), [0, 0])
+
+    def test_zero_score_replaces_previously_published_grade(self):
+        block = ScormXBlockTests.make_one(has_score=True, weight=10)
+
+        block.set_value({"name": "cmi.core.score.raw", "value": "80"})
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+        block.set_value({"name": "cmi.core.score.raw", "value": "0"})
+
+        self.assertEqual(self.published_grades(block), [8, 0])
+        self.assertEqual(block.get_grade(), 0)
+
+    def test_scaled_zero_score_replaces_previously_published_grade(self):
+        block = ScormXBlockTests.make_one(
+            has_score=True, weight=10, scorm_version="SCORM_2004"
+        )
+
+        block.set_value({"name": "cmi.score.scaled", "value": "0.8"})
+        block.set_value({"name": "cmi.completion_status", "value": "completed"})
+        block.set_value({"name": "cmi.score.scaled", "value": "0"})
+
+        self.assertEqual(self.published_grades(block), [8, 0])
+
+    def test_nonzero_score_after_completion_is_published(self):
+        block = ScormXBlockTests.make_one(has_score=True, weight=10)
+
+        block.set_value({"name": "cmi.core.lesson_status", "value": "completed"})
+        block.set_value({"name": "cmi.core.score.raw", "value": "50"})
+
+        self.assertEqual(self.published_grades(block), [0, 5])
+
+    def test_score_before_completion_is_not_published(self):
+        block = ScormXBlockTests.make_one(has_score=True, weight=10)
+
+        block.set_value({"name": "cmi.core.score.raw", "value": "0"})
+
+        self.assertEqual(self.published_grades(block), [])
+
+    def test_score_after_success_status_replaces_published_grade(self):
+        # SCORM 2004 packages may report success without completion.
+        block = ScormXBlockTests.make_one(
+            has_score=True, weight=10, scorm_version="SCORM_2004"
+        )
+
+        block.set_value({"name": "cmi.success_status", "value": "passed"})
+        block.set_value({"name": "cmi.score.scaled", "value": "0.7"})
+
+        self.assertEqual(self.published_grades(block), [0, 7])
+
 
 @ddt
 class ScormXBlockTrackingTests(unittest.TestCase):
