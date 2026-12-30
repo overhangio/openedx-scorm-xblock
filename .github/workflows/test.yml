@@ -48,7 +48,7 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Check syntax
         run: for file in openedxscorm/static/js/src/*.js; do node --check "$file"; done
