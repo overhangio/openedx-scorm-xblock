@@ -38,6 +38,17 @@
 
         <li class="field comp-setting-entry is-set">
             <div class="wrapper-comp-setting">
+                <label class="label setting-label" for="grade_on_completion">{% trans field_grade_on_completion.display_name %}</label>
+                <select name="grade_on_completion" id="grade_on_completion">
+                    <option value="1" {% if scorm_xblock.grade_on_completion %}selected{% endif %}>{% trans "True" %}</option>
+                    <option value="0" {% if not scorm_xblock.grade_on_completion %}selected{% endif %}>{% trans "False" %}</option>
+                </select>
+            </div>
+            <span class="tip setting-help">{% trans field_grade_on_completion.help %}</span>
+        </li>
+
+        <li class="field comp-setting-entry is-set">
+            <div class="wrapper-comp-setting">
                 <label class="label setting-label" for="enable_navigation_menu">{% trans field_enable_navigation_menu.display_name %}</label>
                 <select name="enable_navigation_menu" id="enable_navigation_menu">
                     <option value="1" {% if scorm_xblock.enable_navigation_menu %}selected{% endif %}>{% trans "True" %}</option>

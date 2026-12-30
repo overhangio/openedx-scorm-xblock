@@ -55,6 +55,9 @@ def _(text):
 logger = logging.getLogger(__name__)
 OS_PATH_ALT_SEP = '\\'
 
+# The SCORM 1.2 and 2004 elements from which the lesson score is read.
+SCORE_ELEMENTS = ("cmi.core.score.raw", "cmi.score.raw", "cmi.score.scaled")
+
 # Stored instead of the rendered message so the value stays stable and the
 # message can still be translated at render time.
 WARNING_NO_COMPLETION_STATUS = "no_completion_status"
@@ -144,6 +147,18 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
             "Select False if this component will not receive a numerical score from the Scorm"
         ),
         default=True,
+        scope=Scope.settings,
+    )
+    grade_on_completion = Boolean(
+        display_name=_("Grade on completion"),
+        help=_(
+            "Select True to give full credit when the package reports that the "
+            "learner completed or passed it, but never reports a score. Use this "
+            "for packages without a scored assessment. A score reported by the "
+            "package always takes precedence, and a failed status still earns 0. "
+            "Turning this off later does not remove credit already given."
+        ),
+        default=False,
         scope=Scope.settings,
     )
 
@@ -400,6 +415,7 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
         studio_context = {
             "field_display_name": self.fields["display_name"],
             "field_has_score": self.fields["has_score"],
+            "field_grade_on_completion": self.fields["grade_on_completion"],
             "field_weight": self.fields["weight"],
             "field_width": self.fields["width"],
             "field_height": self.fields["height"],
@@ -430,6 +446,7 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
         self.width = parse_int(request.params["width"], None)
         self.height = parse_int(request.params["height"], None)
         self.has_score = request.params["has_score"] == "1"
+        self.grade_on_completion = request.params.get("grade_on_completion") == "1"
         self.enable_navigation_menu = request.params["enable_navigation_menu"] == "1"
         self.enable_fullscreen_button = request.params["enable_fullscreen_button"] == "1"
         self.navigation_menu_width = parse_int(
@@ -965,6 +982,9 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
             self.success_status = success_status
         if completion_status == "completed":
             self.emit_completion(1)
+        if self.earns_completion_credit(success_status, completion_status):
+            self.lesson_score = 1
+            context.update({"grade": self.get_grade()})
         if (
             success_status
             or completion_status == "completed"
@@ -984,6 +1004,26 @@ class ScormXBlock(ScormTrackingMixin, XBlock, CompletableXBlockMixin):
         )
 
         return context
+
+    def earns_completion_credit(self, success_status, completion_status):
+        """
+        Whether the "grade on completion" fallback applies to this status change.
+
+        Some packages (content without a scored assessment) report completion but
+        never a score, which would otherwise grade them 0 forever. When the course
+        author enabled ``grade_on_completion``, they get full credit instead. Any
+        score reported by the package, now or later, takes precedence: this never
+        applies once a score element was set.
+        """
+        if not (self.has_score and self.grade_on_completion):
+            return False
+        if self.is_failed:
+            return False
+        if success_status != "passed" and completion_status != "completed":
+            return False
+        return not any(
+            score_element in self.scorm_data for score_element in SCORE_ELEMENTS
+        )
 
     def publish_grade(self):
         self.runtime.publish(
