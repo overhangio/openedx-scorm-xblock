@@ -158,3 +158,22 @@
 .reload-report {
     margin: 0 1rem;
 }
+.scorm-xblock .report-summary {
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+.scorm-xblock .report-summary th,
+.scorm-xblock .report-summary td {
+    border: 1px solid #d9d9d9;
+    padding: 0.35rem 0.75rem;
+    text-align: left;
+    vertical-align: top;
+}
+.scorm-xblock .report-summary th {
+    font-weight: bold;
+    white-space: nowrap;
+}
+.scorm-xblock .report-raw > summary {
+    cursor: pointer;
+    font-weight: bold;
+}
