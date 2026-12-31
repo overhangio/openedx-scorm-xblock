@@ -1,4 +1,4 @@
-i# Changelog
+# Changelog
 
 This file includes a history of past releases. Changes that were not yet added to a release are in the [changelog.d/](./changelog.d) folder.
 
@@ -16,14 +16,29 @@ instructions, because git commits are used to generate release notes:
 
 <!-- scriv-insert-here -->
 
+<a id='changelog-19.1.0'></a>
+## v19.1.0 (2026-12-30)
+
+- [Bugfix] Fix SCORM package extraction failing with "could not find 'imsmanifest.xml' file" on S3-backed storage, where directory prefixes are not reported by `storage.exists()`. (by @umair-naveed1)
+
+- [Bugfix] Publish the grade when a SCORM package reports a score after completion or after a success status. Previously a score of 0 reported after completion was ignored, and any score reported after a SCORM 2004 success status (without completion) was not published, so the gradebook kept the earlier grade. (by @umair-naveed1)
+
+- [Improvement] Show a readable summary (learner, status, score, time, location, exit mode) at the top of the staff SCORM report. The raw SCORM data is still available in a collapsible section, with long resume state (`suspend_data`) shortened to a preview and its length. (by @umair-naveed1)
+
+- [Feature] Add a "Grade on completion" setting (off by default) that gives full credit when a SCORM package reports completion or success but never reports a score, e.g. content without a scored assessment. A score reported by the package always takes precedence, and a failed status still earns 0. Existing grades are not changed: learners who already completed such a package get the credit the next time the package reports completion. (by @umair-naveed1)
+
 <a id='changelog-19.0.5'></a>
 ## v19.0.5 (2026-10-09)
 
 - [Bugfix] Serve SCORM assets at the exact requested path, fixing blank-page rendering for packages containing duplicate basenames such as Articulate Rise packages with multiple `scormdriver.js` files. Also reject path traversal and absolute paths in asset URLs. (by @djoseph)
 
+- [Improvement] Warn course authors in Studio when an uploaded SCORM package never reports completion. Such packages leave learners marked as "not attempted" no matter how much of the content they go through, with nothing to indicate why. Packages uploaded before this release are validated on their first author view. (by @Syed-Ali-Abbas-568)
+
 - [Improvement] Report the real outcome of a SCORM package upload in Studio instead of the misleading "Studio's having trouble saving your work" error. Large packages whose extraction outlives the web server request timeout now show an upload progress bar and an explanation that the package is still being extracted, and the "Saving" indicator no longer hangs. Also fixes the Save button staying permanently disabled after a submit. (by @Syed-Ali-Abbas-568)
 
 - [Feature] Track learner activity inside SCORM packages: the XBlock now emits a tracking event when a package starts and ends a session, when the learner answers one of its interactions, and when it reports a score, a completion or a success status. Nothing new is required from operators; every event can be disabled through `XBLOCK_SETTINGS["ScormXBlock"]`. Platforms that route their events to an LRS can opt into the xAPI transformers shipped with this package to get cmi5-style statements for SCORM activity. (by @felipemontoya)
+
+- [Bugfix] Support HTTP byte-range requests (HTTP 206 Partial Content) in asset proxy to resolve audio/visual seekbar synchronization issues in SCORM players. (by @gaurang8)
 
 <a id='changelog-19.0.4'></a>
 ## v19.0.4 (2026-06-11)
